@@ -1,0 +1,60 @@
+groups:
+  - name: reliability_platform
+    rules:
+      # ── SLO Alerts ──────────────────────────────────────────
+      - alert: ErrorBudgetBurnRateHigh
+        expr: error_rate > 0.01
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Error budget burning faster than expected"
+          description: "Error rate is {{ $value | humanizePercentage }} over 5m window"
+
+      - alert: ErrorBudgetExhausted
+        expr: error_rate > 0.05
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Error budget exhausted"
+          description: "Error rate {{ $value | humanizePercentage }} exceeds SLO threshold"
+
+      # ── Queue Alerts ────────────────────────────────────────
+      - alert: QueueBackpressure
+        expr: processing_queue_size > 80000
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Processing queue approaching capacity"
+          description: "Queue size is {{ $value }} events"
+
+      - alert: QueueOverflow
+        expr: processing_queue_size > 95000
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Processing queue near overflow"
+          description: "Queue size {{ $value }} — imminent data loss"
+
+      # ── Latency Alerts ──────────────────────────────────────
+      - alert: HighProcessingLatency
+        expr: histogram_quantile(0.99, rate(telemetry_processing_seconds_bucket[5m])) > 1.0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "P99 processing latency exceeds 1s"
+          description: "P99 latency is {{ $value }}s"
+
+      # ── Instance Health ─────────────────────────────────────
+      - alert: ServiceDown
+        expr: up{job="telemetry-service"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Telemetry service instance down"
+          description: "Instance {{ $labels.instance }} is unreachable"
